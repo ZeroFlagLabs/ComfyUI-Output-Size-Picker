@@ -24,15 +24,16 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(options[0], MATCH)
         self.assertEqual(options[-1], CUSTOM)
         groups = [name.split(" (")[0] for name in options[1:-1]]
-        self.assertEqual(groups, ["Square"] * 4 + ["Landscape"] * 9 + ["Portrait"] * 9)
+        self.assertEqual(groups, ["Square"] * 4 + ["Landscape"] * 8 + ["Portrait"] * 8)
         landscape = {dims for name, dims in PRESETS.items() if name.startswith("Landscape")}
         portrait = {dims for name, dims in PRESETS.items() if name.startswith("Portrait")}
         self.assertEqual({(h,w) for w,h in landscape}, portrait)
         self.assertNotIn((1472,1144), PRESETS.values())
+        self.assertNotIn((1472,1140), PRESETS.values())
+        self.assertNotIn((1140,1472), PRESETS.values())
+        self.assertEqual(len(PRESETS), 20)
 
-    def test_legacy_and_wan_sizes(self):
-        self.assertEqual(resolve_size("Landscape (legacy) | 1472 x 1140"), (1472,1144))
-        self.assertEqual(resolve_size("Portrait (legacy) | 1140 x 1472", alignment="16"), (1136,1472))
+    def test_wan_and_alignment(self):
         self.assertEqual(resolve_size("Landscape (WAN 480) | 832 x 480", alignment="32"), (832,480))
         self.assertEqual(resolve_size("Portrait (WAN 720) | 720 x 1280"), (720,1280))
         self.assertEqual(resolve_size("Landscape (16:9) | 1664 x 928"), (1664,928))
