@@ -1,6 +1,6 @@
 # ComfyUI Output Size Picker
 
-**ZeroFlagLabs | v1.0.1**
+**ZeroFlagLabs | v1.1.0**
 
 A small, dependency-free ComfyUI custom node for choosing output dimensions and generating a native empty latent. Use the same dropdown to match a connected image, select a common fixed resolution, or choose Custom. No switches or manual dimension entry for ordinary use.
 
@@ -8,9 +8,9 @@ A small, dependency-free ComfyUI custom node for choosing output dimensions and 
 
 Many sizing helpers focus on aspect-ratio calculation, separate width/height widgets, or a switch between input-image and manual dimensions. This node deliberately combines the following in one small standalone utility:
 
-- **One selector:** Match original image, 20 fixed resolutions grouped by orientation, or Custom. No separate match-size switch.
+- **One selector:** Match original image, 11 fixed resolutions grouped by orientation, or Custom. No separate match-size switch.
 - **Predictable output:** Every preset displays its requested pixel dimensions; alignment and independent overrides are explicit.
-- **Image-to-video preparation:** Includes commonly used Qwen Image sizes and Wan 480p/720p reference-image sizes alongside general-purpose resolutions.
+- **Image-to-video preparation:** Uses consistent high-resolution image presets, including exact 26:15 and 15:26 ratios for downstream Wan 832x480 and 480x832 resizing.
 - **Native latent generation:** Connect directly to KSampler, or use the width, height and batch size outputs with other nodes. No separate empty-latent node is necessary.
 - **Minimal installation:** No additional dependencies, JavaScript extensions or unrelated utility nodes.
 
@@ -41,19 +41,29 @@ Connect an IMAGE to the optional image input if matching its dimensions. Connect
 
 The width, height and batch_size integer outputs can also feed other nodes. The info string reports the actual aligned dimensions and megapixels. Match original preserves the source dimensions when they already meet alignment; otherwise it rounds them. The input image is not resized or encoded by this node.
 
-The dropdown is ordered Match original image, Square, Landscape, Portrait, Custom. Each preset shows orientation, aspect ratio and width x height; every landscape preset has a matching portrait preset. There are 20 fixed resolutions. For an arbitrary resolution, choose Custom and enter both overrides.
+The dropdown is ordered Match original image, Square, Landscape, Portrait, Custom. Each preset shows orientation, aspect ratio and width x height; every landscape preset has a matching portrait preset. There are 11 fixed resolutions. For an arbitrary resolution, choose Custom and enter both overrides.
 
 ## Resolution presets
 
-| Orientation | General / Qwen-style | Wan reference-image preparation |
+| Orientation | Aspect ratio | Resolution |
 | --- | --- | --- |
-| Square | 1024x1024, 1328x1328 | 512x512, 768x768 |
-| Landscape | 1472x1104, 1584x1056, 1664x928, 1664x936, 1920x1080, 1960x840 | 832x480, 1280x720 |
-| Portrait | 1104x1472, 1056x1584, 928x1664, 936x1664, 1080x1920, 840x1960 | 480x832, 720x1280 |
+| Square | 1:1 | 1280 x 1280 |
+| Landscape | 4:3 | 1472 x 1104 |
+| Landscape | 3:2 | 1536 x 1024 |
+| Landscape | 16:9 | 1664 x 936 |
+| Landscape | 26:15 | 1664 x 960 |
+| Landscape | 21:9 | 1960 x 840 |
+| Portrait | 3:4 | 1104 x 1472 |
+| Portrait | 2:3 | 1024 x 1536 |
+| Portrait | 9:16 | 936 x 1664 |
+| Portrait | 15:26 | 960 x 1664 |
+| Portrait | 9:21 | 840 x 1960 |
 
-The reported dimensions are the actual aligned dimensions. The Qwen 1664x928 pair is an approximate 16:9 resolution; 1664x936 is exactly 16:9.
+The default alignment of 8 preserves all listed ratios exactly. Alignment 16 or 32 can round individual dimensions and slightly alter the ratio. The presets target roughly 1.6 megapixels for image generation; resize downstream for video as required.
 
-The Wan labels indicate useful reference-image preparation sizes, not a guarantee of support by every Wan checkpoint. In particular the square sizes are optional image-preparation conveniences rather than official supported video resolutions. This node creates standard image latents, not video latents. See [Qwen Image](https://github.com/QwenLM/Qwen-Image) and [Wan 2.2](https://github.com/Wan-Video/Wan2.2) for model-specific guidance.
+The 26:15 and 15:26 options are exactly twice the dimensions of Wan 832x480 and 480x832. This node creates standard image latents, not video latents.
+
+**Upgrading from v1.0.1:** Removed dropdown presets remain accepted by the backend at their original dimensions for saved API prompts. If the ComfyUI frontend resets a removed selection when opening a saved workflow, select Custom and enter the original width and height, or choose a new preset. Check existing workflows before queueing.
 
 ## Compatibility
 
@@ -63,7 +73,7 @@ Resolution changes may change image composition or quality, even with the same s
 
 ## Verification
 
-Tested against the installed ComfyUI native latent generator and KSampler latent-format correction. Ten tests cover preset sizes, grouping and symmetry, Wan sizes and alignment, matching, custom dimensions, overrides, invalid inputs, batch size, exact native tensor equivalence, and seeded noise equivalence with SD1.5 and Wan21 latent formats. No full image-generation comparison claimed.
+Tested against the installed ComfyUI native latent generator and KSampler latent-format correction. Ten tests cover preset sizes, grouping and symmetry, legacy presets, exact aspect ratios and alignment, matching, custom dimensions, overrides, invalid inputs, batch size, exact native tensor equivalence, and seeded noise equivalence with SD1.5 and Wan21 latent formats. No full image-generation comparison claimed.
 
 To run the tests using your ComfyUI Python environment, place ComfyUI's root and this repository on PYTHONPATH, run from the ComfyUI root, and execute `python <path-to-repository>/test_size_picker.py`.
 

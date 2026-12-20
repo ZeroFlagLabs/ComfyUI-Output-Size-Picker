@@ -4,7 +4,7 @@ import torch
 import comfy.sample
 import comfy.latent_formats
 from nodes import EmptyLatentImage, MAX_RESOLUTION
-from size_picker import ZFLOutputSizePicker, PRESETS, MATCH, CUSTOM, resolve_size
+from size_picker import ZFLOutputSizePicker, PRESETS, LEGACY_PRESETS, MATCH, CUSTOM, resolve_size
 
 class Model:
     def __init__(self, fmt):
@@ -24,16 +24,28 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(options[0], MATCH)
         self.assertEqual(options[-1], CUSTOM)
         groups = [name.split(" (")[0] for name in options[1:-1]]
-        self.assertEqual(groups, ["Square"] * 4 + ["Landscape"] * 8 + ["Portrait"] * 8)
+        self.assertEqual(groups, ["Square"] + ["Landscape"] * 5 + ["Portrait"] * 5)
         landscape = {dims for name, dims in PRESETS.items() if name.startswith("Landscape")}
         portrait = {dims for name, dims in PRESETS.items() if name.startswith("Portrait")}
         self.assertEqual({(h,w) for w,h in landscape}, portrait)
         self.assertNotIn((1472,1144), PRESETS.values())
         self.assertNotIn((1472,1140), PRESETS.values())
         self.assertNotIn((1140,1472), PRESETS.values())
-        self.assertEqual(len(PRESETS), 20)
+        self.assertEqual(len(PRESETS), 11)
 
-    def test_wan_and_alignment(self):
+    def test_legacy_and_alignment(self):
+        self.assertEqual(len(ZFLOutputSizePicker.INPUT_TYPES()["required"]["output_size"][0]), 13)
+        for name, dims in LEGACY_PRESETS.items():
+            self.assertNotIn(name, PRESETS)
+            self.assertEqual(resolve_size(name), dims)
+            self.assertIs(ZFLOutputSizePicker.VALIDATE_INPUTS(name), True)
+        self.assertIsNot(ZFLOutputSizePicker.VALIDATE_INPUTS("invalid"), True)
+        for name, (w, h) in PRESETS.items():
+            ratio = name.split("(")[1].split(")")[0]
+            a, b = map(int, ratio.split(":"))
+            self.assertEqual(w * b, h * a)
+            self.assertEqual(resolve_size(name), (w, h))
+            self.assertIs(ZFLOutputSizePicker.VALIDATE_INPUTS(name), True)
         self.assertEqual(resolve_size("Landscape (WAN 480) | 832 x 480", alignment="32"), (832,480))
         self.assertEqual(resolve_size("Portrait (WAN 720) | 720 x 1280"), (720,1280))
         self.assertEqual(resolve_size("Landscape (16:9) | 1664 x 928"), (1664,928))
@@ -97,11 +109,11 @@ class PickerTests(unittest.TestCase):
                 self.assertTrue(torch.equal(comfy.sample.prepare_noise(a,1061103241865023),comfy.sample.prepare_noise(b,1061103241865023)))
 
     def test_batch(self):
-        latent,w,h,batch,_=ZFLOutputSizePicker().pick("Square (1:1) | 1024 x 1024",batch_size=3)
+        latent,w,h,batch,_=ZFLOutputSizePicker().pick("Square (1:1) | 1280 x 1280",batch_size=3)
         self.assertEqual(batch,3)
-        self.assertEqual(tuple(latent["samples"].shape),(3,4,128,128))
+        self.assertEqual(tuple(latent["samples"].shape),(3,4,160,160))
         with self.assertRaises(ValueError):
-            ZFLOutputSizePicker().pick("Square (1:1) | 1024 x 1024",batch_size=0)
+            ZFLOutputSizePicker().pick("Square (1:1) | 1280 x 1280",batch_size=0)
 
 if __name__ == "__main__":
     unittest.main(argv=["test_size_picker.py"],verbosity=2)
